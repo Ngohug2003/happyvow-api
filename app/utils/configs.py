@@ -1,0 +1,71 @@
+import sqlalchemy
+from dotenv import load_dotenv
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import List, Union
+
+load_dotenv()
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        case_sensitive=True,
+        extra="ignore" # Bỏ qua các biến thừa để tránh lỗi
+    )
+
+    APP_NAME: str = "HappyVow API"
+    APP_VERSION: str = "0.1.0"
+    DEBUG: bool = False
+    
+    # Database
+    DB_USER: str
+    DB_PASSWORD: str
+    DB_HOST: str
+    DB_PORT: int
+    DB_NAME: str
+    DB_DRIVER: str = "postgresql+asyncpg"
+    DATABASE_ECHO: bool = False
+    
+    # MySQL (Old DB) - Optional
+    OLD_DB_USER: str = ""
+    OLD_DB_PASSWORD: str = ""
+    OLD_DB_HOST: str = ""
+    OLD_DB_PORT: int = 3306
+    OLD_DB_NAME: str = ""
+    OLD_DB_DRIVER: str = "mysql+aiomysql"
+    
+    # Auth
+    SECRET_KEY: str
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    
+    # API
+    API_PREFIX: str = "/v1"
+    CORS_ORIGINS: Union[str, List[str]] = ["*"]
+
+    def get_db_url(self, to_string=False):
+        url = sqlalchemy.engine.url.URL.create(
+            drivername=self.DB_DRIVER, 
+            username=self.DB_USER,
+            password=self.DB_PASSWORD, 
+            host=self.DB_HOST, 
+            port=self.DB_PORT,
+            database=self.DB_NAME
+        )
+        if to_string:
+            return url.render_as_string(hide_password=False)
+        return url
+    
+    def get_old_db_url(self, to_string: bool = False):
+        if not self.OLD_DB_NAME: return None
+        url = sqlalchemy.engine.url.URL.create(
+            drivername=self.OLD_DB_DRIVER,
+            username=self.OLD_DB_USER,
+            password=self.OLD_DB_PASSWORD,
+            host=self.OLD_DB_HOST,
+            port=self.OLD_DB_PORT,
+            database=self.OLD_DB_NAME,
+            query={"charset": "utf8mb4"},
+        )
+        return url.render_as_string(hide_password=False) if to_string else url
+
+project_settings = Settings()
